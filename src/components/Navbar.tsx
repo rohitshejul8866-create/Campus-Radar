@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { Radar, Shield, User, LogIn, LogOut } from 'lucide-react';
-import { auth, googleProvider } from '../lib/firebase';
-import { signInWithPopup, signOut, onAuthStateChanged, User as FirebaseUser } from 'firebase/auth';
+import { auth, robustGoogleSignIn } from '../lib/firebase';
+import { signOut, onAuthStateChanged, User as FirebaseUser } from 'firebase/auth';
 
 interface NavbarProps {
   view: 'landing' | 'student' | 'admin';
@@ -22,7 +22,7 @@ export const Navbar: React.FC<NavbarProps> = ({ view, setView, isAdminLoggedIn, 
 
   const handleGoogleLogin = async () => {
     try {
-      await signInWithPopup(auth, googleProvider);
+      await robustGoogleSignIn();
     } catch (e) {
       console.error('Google Auth error:', e);
     }
@@ -82,7 +82,7 @@ export const Navbar: React.FC<NavbarProps> = ({ view, setView, isAdminLoggedIn, 
 
         {currentUser ? (
           <div className="hidden md:flex items-center space-x-2 text-xs border border-hairline px-3 py-1 bg-secondary-ground">
-            <span className="text-ink font-bold">{currentUser.displayName || currentUser.email}</span>
+            <span className="text-ink font-bold">{currentUser.displayName || currentUser.email || 'User'}</span>
             <button onClick={handleGoogleLogout} className="text-rose-600 hover:underline">Logout</button>
           </div>
         ) : (
@@ -91,7 +91,7 @@ export const Navbar: React.FC<NavbarProps> = ({ view, setView, isAdminLoggedIn, 
             className="hidden sm:flex items-center space-x-1.5 px-3 py-1 border border-ink-blue text-ink-blue hover:bg-secondary-ground text-xs font-bold transition-colors"
           >
             <LogIn className="w-3.5 h-3.5" />
-            <span>Google Sign-In</span>
+            <span>Sign In</span>
           </button>
         )}
 

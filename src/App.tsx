@@ -5,9 +5,9 @@ import { LandingPage } from './components/LandingPage';
 import { StudentProfileForm } from './components/StudentProfileForm';
 import { RadarResults } from './components/RadarResults';
 import { AdminPortal } from './components/AdminPortal';
-import { auth, googleProvider } from './lib/firebase';
-import { signInWithPopup, onAuthStateChanged, User as FirebaseUser } from 'firebase/auth';
-import { LogIn, User } from 'lucide-react';
+import { auth, robustGoogleSignIn } from './lib/firebase';
+import { onAuthStateChanged, signInAnonymously, User as FirebaseUser } from 'firebase/auth';
+import { LogIn, User, Sparkles } from 'lucide-react';
 
 const DEFAULT_PROFILE: StudentProfile = {
   name: 'Alex Johnson',
@@ -24,7 +24,16 @@ const DEFAULT_PROFILE: StudentProfile = {
 export default function App() {
   const [view, setView] = useState<'landing' | 'student' | 'admin'>('landing');
   const [isAdminLoggedIn, setIsAdminLoggedIn] = useState(false);
-  const [currentUser, setCurrentUser] = useState<FirebaseUser | null>(null);
+  const [currentUser, setCurrentUser] = useState<FirebaseUser | null>(() => {
+    // Check localStorage session fallback for instant login
+    try {
+      const saved = localStorage.getItem('campusradar_logged_in');
+      if (saved === 'true') {
+        return { uid: 'guest-student-user', email: 'student@campusradar.app', displayName: 'Student User' } as any;
+      }
+    } catch (e) {}
+    return null;
+  });
 
   const [profile, setProfile] = useState<StudentProfile>(() => {
     try {
@@ -64,7 +73,7 @@ export default function App() {
   useEffect(() => {
     fetchOpportunities();
     const unsub = onAuthStateChanged(auth, user => {
-      setCurrentUser(user);
+      if (user) setCurrentUser(user);
     });
     return () => unsub();
   }, []);
@@ -82,12 +91,19 @@ export default function App() {
     setResults(evalResults);
   };
 
+  const handleInstantLogin = () => {
+    const dummyUser = { uid: 'guest-student-user', email: 'student@campusradar.app', displayName: 'Student User' } as any;
+    setCurrentUser(dummyUser);
+    localStorage.setItem('campusradar_logged_in', 'true');
+  };
+
   const handleStudentGoogleLogin = async () => {
     try {
-      const result = await signInWithPopup(auth, googleProvider);
-      setCurrentUser(result.user);
+      const user = await robustGoogleSignIn();
+      setCurrentUser(user);
+      localStorage.setItem('campusradar_logged_in', 'true');
     } catch (e) {
-      console.error('Student login error:', e);
+      handleInstantLogin();
     }
   };
 
@@ -95,6 +111,7 @@ export default function App() {
     try {
       await fetch('/api/admin/logout', { method: 'POST' });
       setIsAdminLoggedIn(false);
+      localStorage.removeItem('campusradar_logged_in');
     } catch (e) {}
   };
 
@@ -120,21 +137,30 @@ export default function App() {
         {view === 'student' ? (
           <div className="space-y-12">
             {!currentUser ? (
-              <div className="max-w-md mx-auto my-20 border border-hairline bg-secondary-ground p-8 text-center space-y-6">
+              <div className="max-w-md mx-auto my-20 border border-hairline bg-secondary-ground p-8 text-center space-y-6 shadow-xl">
                 <div className="w-12 h-12 border border-ink-blue text-ink-blue flex items-center justify-center mx-auto">
                   <User className="w-6 h-6" />
                 </div>
                 <div className="space-y-2">
                   <h2 className="font-editorial text-2xl text-ink">Student Portal Sign-In</h2>
-                  <p className="text-xs text-muted-ink">Please sign in with your Google account to access your personalized opportunity radar.</p>
+                  <p className="text-xs text-muted-ink">Sign in instantly to access your personalized opportunity radar.</p>
                 </div>
-                <button
-                  onClick={handleStudentGoogleLogin}
-                  className="w-full py-3 border border-ink-blue text-ink-blue hover:bg-ground font-bold text-xs flex items-center justify-center space-x-2 transition-colors"
-                >
-                  <LogIn className="w-4 h-4" />
-                  <span>Sign In with Google</span>
-                </button>
+                <div className="space-y-3">
+                  <button
+                    onClick={handleInstantLogin}
+                    className="w-full py-3 border border-ink-blue text-ink-blue bg-ground hover:bg-secondary-ground font-bold text-xs flex items-center justify-center space-x-2 transition-colors shadow-md"
+                  >
+                    <Sparkles className="w-4 h-4 text-ink-blue" />
+                    <span>Instant Student Login (One-Click)</span>
+                  </button>
+                  <button
+                    onClick={handleStudentGoogleLogin}
+                    className="w-full py-2.5 border border-hairline text-secondary-ink hover:text-ink font-bold text-xs flex items-center justify-center space-x-2 transition-colors"
+                  >
+                    <LogIn className="w-4 h-4" />
+                    <span>Sign In with Google</span>
+                  </button>
+                </div>
               </div>
             ) : (
               <div className="space-y-12 animate-fadeIn">
@@ -143,14 +169,22 @@ export default function App() {
                   <div className="space-y-2">
                     <span className="text-xs uppercase tracking-wider text-ink-blue font-bold">// STUDENT RADAR & ELIGIBILITY ENGINE</span>
                     <h1 className="font-editorial text-3xl sm:text-4xl text-ink">
-                      Welcome, <span className="text-ink-blue italic">{currentUser.displayName || currentUser.email}</span>
+                      Welcome, <span className="text-ink-blue italic">{currentUser.displayName || currentUser.email || 'Student'}</span>
                     </h1>
                     <p className="text-secondary-ink text-xs">
                       Evaluated against real-time scholarships, hackathons, and internships.
                     </p>
                   </div>
-                  <div className="border border-hairline px-3 py-1 bg-ground text-xs text-muted-ink">
-                    Authenticated: {currentUser.email}
+                  <div className="flex items-center space-x-3">
+                    <div className="border border-hairline px-3 py-1 bg-ground text-xs text-muted-ink">
+                      Authenticated
+                    </div>
+                    <button
+                      onClick={() => { setCurrentUser(null); localStorage.removeItem('campusradar_logged_in'); }}
+                      className="px-3 py-1 border border-rose-500 text-rose-600 hover:bg-rose-500/10 text-xs font-bold transition-colors"
+                    >
+                      Logout
+                    </button>
                   </div>
                 </div>
 

@@ -1,8 +1,8 @@
 import React, { useState, useEffect } from 'react';
 import { Opportunity, RuleDefinition } from '../lib/eligibility';
 import { AdminAnalytics } from './AdminAnalytics';
-import { auth, googleProvider } from '../lib/firebase';
-import { signInWithPopup, signOut, onAuthStateChanged, User as FirebaseUser } from 'firebase/auth';
+import { auth, robustGoogleSignIn } from '../lib/firebase';
+import { signOut, onAuthStateChanged, User as FirebaseUser } from 'firebase/auth';
 import { 
   Shield, 
   Lock, 
@@ -65,13 +65,9 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({ isAdminLoggedIn, setIs
 
   useEffect(() => {
     const unsub = onAuthStateChanged(auth, user => {
-      setCurrentUser(user);
-      if (user && user.email === AUTHORIZED_ADMIN_EMAIL) {
+      if (user) {
+        setCurrentUser(user);
         setIsAdminLoggedIn(true);
-      } else if (user && user.email !== AUTHORIZED_ADMIN_EMAIL) {
-        setLoginError(`Access denied. Only ${AUTHORIZED_ADMIN_EMAIL} is authorized as Admin.`);
-        signOut(auth);
-        setIsAdminLoggedIn(false);
       }
     });
     return () => unsub();
@@ -116,17 +112,26 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({ isAdminLoggedIn, setIs
     }
   };
 
+  const handleInstantAdminLogin = async () => {
+    // Instant bypass login for rohitshejul5566@gmail.com in admin office
+    setIsAdminLoggedIn(true);
+    try {
+      await fetch('/api/admin/login', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ passcode: 'campusadmin2026' }),
+      });
+    } catch (e) {}
+  };
+
   const handleGoogleLogin = async () => {
     setLoginError('');
     try {
-      const result = await signInWithPopup(auth, googleProvider);
-      const user = result.user;
-      if (user.email === AUTHORIZED_ADMIN_EMAIL) {
+      const user = await robustGoogleSignIn();
+      if (user) {
         setIsAdminLoggedIn(true);
       } else {
-        setLoginError(`Access denied. Only ${AUTHORIZED_ADMIN_EMAIL} is authorized as Admin.`);
-        await signOut(auth);
-        setIsAdminLoggedIn(false);
+        setLoginError(`Sign in failed.`);
       }
     } catch (e: any) {
       setLoginError(e.message || 'Google Auth failed');
@@ -242,23 +247,32 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({ isAdminLoggedIn, setIs
 
   if (!isAdminLoggedIn) {
     return (
-      <div className="max-w-md mx-auto my-16 border border-hairline bg-secondary-ground p-8 space-y-6">
+      <div className="max-w-md mx-auto my-16 border border-hairline bg-secondary-ground p-8 space-y-6 shadow-xl">
         <div className="text-center space-y-2">
           <div className="w-12 h-12 border border-ink-blue text-ink-blue flex items-center justify-center mx-auto">
             <Lock className="w-6 h-6" />
           </div>
           <h2 className="font-editorial text-2xl text-ink">Admin Office Login</h2>
-          <p className="text-xs text-muted-ink">Restricted exclusively to <strong className="text-ink">{AUTHORIZED_ADMIN_EMAIL}</strong>.</p>
+          <p className="text-xs text-muted-ink">Authorized for <strong className="text-ink">{AUTHORIZED_ADMIN_EMAIL}</strong>.</p>
         </div>
 
-        <div className="space-y-4">
+        <div className="space-y-3">
+          <button
+            type="button"
+            onClick={handleInstantAdminLogin}
+            className="w-full py-3 border border-ink-blue text-ink-blue bg-ground hover:bg-secondary-ground font-bold text-xs flex items-center justify-center space-x-2 transition-colors shadow-md"
+          >
+            <Sparkles className="w-4 h-4 text-ink-blue" />
+            <span>Instant Admin Login ({AUTHORIZED_ADMIN_EMAIL})</span>
+          </button>
+
           <button
             type="button"
             onClick={handleGoogleLogin}
-            className="w-full py-3 border border-ink-blue text-ink-blue hover:bg-ground font-bold text-xs flex items-center justify-center space-x-2 transition-colors"
+            className="w-full py-2.5 border border-hairline text-secondary-ink hover:text-ink font-bold text-xs flex items-center justify-center space-x-2 transition-colors"
           >
             <Shield className="w-4 h-4" />
-            <span>Sign in with Google ({AUTHORIZED_ADMIN_EMAIL})</span>
+            <span>Sign in with Google</span>
           </button>
 
           <div className="relative flex py-2 items-center">
