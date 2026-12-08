@@ -1,0 +1,54 @@
+@import "tailwindcss";
+
+@layer base {
+  * {
+    border-radius: 0 !important;
+  }
+  body {
+    background-color: #EFE9DD;
+    color: #141C2B;
+    font-family: 'Courier Prime', monospace;
+    font-size: 13px;
+    line-height: 1.8;
+  }
+}
+
+.font-editorial {
+  font-family: 'Newsreader', serif;
+}
+
+.font-courier {
+  font-family: 'Courier Prime', monospace;
+}
+
+.border-hairline {
+  border-color: rgba(20, 28, 43, 0.16);
+}
+
+.bg-ground {
+  background-color: #EFE9DD;
+}
+
+.bg-secondary-ground {
+  background-color: #E5DED0;
+}
+
+.text-ink {
+  color: #141C2B;
+}
+
+.text-secondary-ink {
+  color: #4A5364;
+}
+
+.text-muted-ink {
+  color: #5A6270;
+}
+
+.text-ink-blue {
+  color: #2C4A8F;
+}
+
+.border-ink-blue {
+  border-color: #2C4A8F;
+}

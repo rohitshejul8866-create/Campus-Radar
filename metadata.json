@@ -1,0 +1,6 @@
+{
+  "name": "CampusRadar",
+  "description": "Explainable campus opportunity radar and eligibility engine for students and admins.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
